@@ -1,0 +1,20 @@
+name = "bash2blue"
+main = "src/index.ts"
+compatibility_date = "2024-12-16"
+
+[env.production]
+vars = { ENVIRONMENT = "production" }
+
+# Scheduled trigger - runs every 30 minutes
+[triggers]
+crons = ["*/30 * * * *"]
+
+# KV Namespace for storing quotes
+[[kv_namespaces]]
+binding = "QUOTES"
+id = "231d349493e7479c8bc1f96287711b64"
+preview_id = "89012ecb0b9241b4aed3f3c648eb153a"
+
+[build]
+command = "npm run build"
+cwd = "."

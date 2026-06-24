@@ -1,0 +1,20 @@
+{
+  "name": "bash2blue",
+  "version": "1.0.0",
+  "description": "Cloudflare Worker that posts bash.org quotes to Bluesky hourly",
+  "main": "src/index.ts",
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/index.ts --bundle --platform=node --format=esm --outfile=dist/index.js",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "populate-kv": "node scripts/populate-kv.js"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20241216.0",
+    "esbuild": "^0.23.0",
+    "typescript": "^5.3.3",
+    "wrangler": "^3.62.0"
+  },
+  "dependencies": {}
+}

@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.wrangler/
+wrangler.toml.local
+.env.local
+*.log
+.DS_Store
+.idea/
+*.swp
+*.swo
+.venv/
+.vscode/
