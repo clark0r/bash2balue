@@ -8,9 +8,8 @@ npm install
 ## 2. Create Cloudflare KV Namespace
 ```bash
 wrangler kv:namespace create QUOTES
-wrangler kv:namespace create QUOTES --preview
 ```
-Copy the namespace IDs from the output and update `wrangler.toml`.
+Copy the namespace ID from the output and update `wrangler.toml`.
 
 ## 3. Populate KV with Quotes
 ```bash

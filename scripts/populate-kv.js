@@ -24,7 +24,7 @@ const valuePath = resolve(tempDir, 'quote-value.txt');
 const idsPath = resolve(tempDir, 'quote-ids.txt');
 
 const binding = 'QUOTES';
-const commandBase = `npx wrangler kv key put --binding ${binding} --preview false --remote`;
+const commandBase = `npx wrangler kv key put --binding ${binding} --remote`;
 const ids = [];
 
 for (let index = 0; index < rows.length; index++) {

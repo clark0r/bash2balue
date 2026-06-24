@@ -20,15 +20,13 @@ Posts random bash.org IRC quotes to Bluesky every 30 minutes.
 #### 3a. Create KV Namespace
 ```bash
 npx wrangler kv namespace create QUOTES
-npx wrangler kv namespace create QUOTES --preview
 ```
 
-This will output namespace IDs. Copy them and update `wrangler.toml`:
+This will output a namespace ID. Copy it and update `wrangler.toml`:
 ```toml
 [[kv_namespaces]]
 binding = "QUOTES"
 id = "your-kv-namespace-id"          # from the output above
-preview_id = "your-preview-kv-namespace-id"
 ```
 
 #### 3b. Populate KV with Quotes

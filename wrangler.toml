@@ -13,7 +13,6 @@ crons = ["*/30 * * * *"]
 [[kv_namespaces]]
 binding = "QUOTES"
 id = "231d349493e7479c8bc1f96287711b64"
-preview_id = "89012ecb0b9241b4aed3f3c648eb153a"
 
 [build]
 command = "npm run build"
