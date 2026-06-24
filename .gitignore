@@ -10,3 +10,4 @@ wrangler.toml.local
 *.swo
 .venv/
 .vscode/
+scripts/.kvtmp/quote-value.txt
