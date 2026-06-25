@@ -1,10 +1,12 @@
 /**
  * Cloudflare Worker for posting bash.org IRC quotes to Bluesky every 30 minutes
- * 
+ *
  * Environment Variables Required:
  * - BSKY_USERNAME: Your Bluesky handle (e.g., user.bsky.social)
  * - BSKY_PASSWORD: Your Bluesky app-specific password
  */
+
+import { renderQuoteImage } from './image';
 
 interface Env {
   QUOTES: KVNamespace;
@@ -124,6 +126,99 @@ async function postQuoteToBluesky(
   return { uri, cid };
 }
 
+async function uploadBlobToBluesky(
+  token: string,
+  imageData: Uint8Array
+): Promise<{ $type: string; ref: { $link: string }; mimeType: string; size: number }> {
+  const response = await fetch('https://bsky.social/xrpc/com.atproto.repo.uploadBlob', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'image/png',
+      Authorization: `Bearer ${token}`,
+    },
+    body: imageData,
+  });
+
+  if (!response.ok) {
+    const error = await response.text();
+    throw new Error(`Blob upload failed: ${response.statusText} - ${error}`);
+  }
+
+  const data = (await response.json()) as { blob: { $type: string; ref: { $link: string }; mimeType: string; size: number } };
+  return data.blob;
+}
+
+async function postImageToBluesky(
+  token: string,
+  did: string,
+  quote: Quote,
+  imageData: Uint8Array
+): Promise<PostedRecord> {
+  const blob = await uploadBlobToBluesky(token, imageData);
+
+  const body = {
+    repo: did,
+    collection: 'app.bsky.feed.post',
+    record: {
+      text: `bash.org #${quote.id}`,
+      createdAt: new Date().toISOString(),
+      langs: ['en'],
+      embed: {
+        $type: 'app.bsky.embed.images',
+        images: [
+          {
+            alt: quote.text,
+            image: blob,
+          },
+        ],
+      },
+    },
+  };
+
+  const response = await fetch('https://bsky.social/xrpc/com.atproto.repo.createRecord', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(body),
+  });
+
+  if (!response.ok) {
+    const error = await response.text();
+    throw new Error(`Bluesky image post failed: ${response.statusText} - ${error}`);
+  }
+
+  const responseData = (await response.json()) as { uri?: string; cid?: string };
+  if (!responseData.uri) {
+    throw new Error('Bluesky createRecord did not return a URI');
+  }
+  return { uri: responseData.uri, cid: responseData.cid || responseData.uri };
+}
+
+async function runImageQuotePost(env: Env): Promise<Quote> {
+  const quote = await getRandomQuote(env);
+  if (!quote) {
+    throw new Error('No quotes available to post');
+  }
+
+  console.log(`Generating image for quote ${quote.id}...`);
+  const imageData = await renderQuoteImage(quote.text);
+  console.log(`Image generated: ${imageData.length} bytes`);
+
+  console.log(`Authenticating with Bluesky as ${env.BSKY_USERNAME}...`);
+  const { accessJwt: token, did } = await authenticateBluesky(
+    env.BSKY_USERNAME,
+    env.BSKY_PASSWORD
+  );
+
+  console.log(`Posting image for quote ${quote.id}...`);
+  await postImageToBluesky(token, did, quote, imageData);
+
+  console.log(`Successfully posted image for quote ${quote.id}`);
+  return quote;
+}
+
 async function runQuotePost(env: Env): Promise<Quote> {
   const randomQuote = await getRandomQuote(env);
   if (!randomQuote) {
@@ -161,10 +256,10 @@ export default {
     }
 
     try {
-      const quote = await runQuotePost(env);
-      return new Response(`Posted quote ${quote.id}`);
+      const quote = await runImageQuotePost(env);
+      return new Response(`Posted image for quote ${quote.id}`);
     } catch (error) {
-      console.error('Error in manual fetch trigger:', error);
+      console.error('Error in image post:', error);
       return new Response(`Error: ${String(error)}`, { status: 500 });
     }
   }
