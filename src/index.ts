@@ -243,7 +243,7 @@ export default {
   async scheduled(event: ScheduledEvent, env: Env, ctx: ExecutionContext) {
     try {
       console.log('Starting scheduled quote post...');
-      await runQuotePost(env);
+      await runImageQuotePost(env);
     } catch (error) {
       console.error('Error in scheduled worker:', error);
       throw error;

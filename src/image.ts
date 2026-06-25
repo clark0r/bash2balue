@@ -7,15 +7,19 @@ const NICK_COLORS = [
   '#ff9955', '#5599ff', '#ff5599', '#55ff99',
 ];
 
-const WIDTH = 720;
-const FONT_SIZE = 14;
-const LINE_HEIGHT = 20;
-const PAD_X = 20;
-const PAD_Y = 12;
-const TITLE_H = 36;
-const STATUS_H = 28;
-const CHAR_WIDTH = 8.4;
-const MAX_CHARS = Math.floor((WIDTH - PAD_X * 2) / CHAR_WIDTH);
+const WIDTH = 540;
+const HEIGHT = 720;
+const PAD_X = 28;
+const PAD_Y = 24;
+const TITLE_H = 44;
+const STATUS_H = 32;
+const CONTENT_H = HEIGHT - TITLE_H - STATUS_H;
+const AVAILABLE_H = CONTENT_H - PAD_Y * 2;
+const AVAILABLE_W = WIDTH - PAD_X * 2;
+const CHAR_RATIO = 0.6;
+const LINE_RATIO = 1.5;
+const MIN_FONT = 14;
+const MAX_FONT = 32;
 const MAX_LINES = 40;
 
 interface Line {
@@ -60,7 +64,7 @@ function joinContinuationLines(lines: string[]): string[] {
   return result;
 }
 
-function wrapLines(rawLines: string[]): Line[] {
+function wrapLines(rawLines: string[], maxChars: number): Line[] {
   const out: Line[] = [];
 
   for (const raw of rawLines) {
@@ -70,13 +74,13 @@ function wrapLines(rawLines: string[]): Line[] {
       parsed.type === 'action' ? `* ${parsed.nick} ` : '';
     const fullLen = prefix.length + parsed.text.length;
 
-    if (fullLen <= MAX_CHARS) {
+    if (fullLen <= maxChars) {
       out.push(parsed);
       continue;
     }
 
     let remaining = parsed.text;
-    const firstMax = MAX_CHARS - prefix.length;
+    const firstMax = maxChars - prefix.length;
 
     if (firstMax > 0) {
       let breakAt = firstMax;
@@ -92,8 +96,8 @@ function wrapLines(rawLines: string[]): Line[] {
       remaining = remaining.substring(breakAt).trimStart();
     }
 
-    const indent = '    ';
-    const contMax = MAX_CHARS - indent.length;
+    const indent = '   ';
+    const contMax = maxChars - indent.length;
     while (remaining.length > 0) {
       let breakAt = Math.min(remaining.length, contMax);
       if (remaining.length > contMax) {
@@ -108,47 +112,74 @@ function wrapLines(rawLines: string[]): Line[] {
   return out;
 }
 
-function buildSvg(lines: Line[], quoteId: string, score: string): string {
+function findOptimalLayout(joined: string[]): {
+  fontSize: number;
+  lineHeight: number;
+  lines: Line[];
+} {
+  for (let fs = MAX_FONT; fs >= MIN_FONT; fs--) {
+    const charWidth = fs * CHAR_RATIO;
+    const lineHeight = fs * LINE_RATIO;
+    const maxChars = Math.floor(AVAILABLE_W / charWidth);
+    const lines = wrapLines(joined, maxChars);
+    const textH = lines.length * lineHeight;
+    if (textH <= AVAILABLE_H) {
+      return { fontSize: fs, lineHeight, lines };
+    }
+  }
+  const charWidth = MIN_FONT * CHAR_RATIO;
+  const lineHeight = MIN_FONT * LINE_RATIO;
+  const maxChars = Math.floor(AVAILABLE_W / charWidth);
+  let lines = wrapLines(joined, maxChars);
   if (lines.length > MAX_LINES) {
     lines = lines.slice(0, MAX_LINES);
     lines.push({ type: 'text', text: '...' });
   }
+  return { fontSize: MIN_FONT, lineHeight, lines };
+}
 
-  const contentH = lines.length * LINE_HEIGHT + PAD_Y * 2;
-  const totalH = TITLE_H + contentH + STATUS_H;
-  const statusY = TITLE_H + contentH;
+function buildSvg(
+  lines: Line[],
+  fontSize: number,
+  lineHeight: number,
+  quoteId: string,
+  score: string,
+): string {
+  const statusY = TITLE_H + CONTENT_H;
+  const textBlockH = lines.length * lineHeight;
+  const textOffsetY = Math.max(0, (CONTENT_H - textBlockH) / 2);
   const font = "'Source Code Pro', monospace";
 
   const p: string[] = [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${totalH}">`,
-    `<defs><clipPath id="w"><rect width="${WIDTH}" height="${totalH}" rx="10"/></clipPath></defs>`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}">`,
+    `<defs><clipPath id="w"><rect width="${WIDTH}" height="${HEIGHT}" rx="10"/></clipPath></defs>`,
     `<g clip-path="url(#w)">`,
     `<rect width="${WIDTH}" height="${TITLE_H}" fill="#2d2d2d"/>`,
-    `<rect y="${TITLE_H}" width="${WIDTH}" height="${contentH}" fill="#0c0c0c"/>`,
+    `<rect y="${TITLE_H}" width="${WIDTH}" height="${CONTENT_H}" fill="#0c0c0c"/>`,
     `<rect y="${statusY}" width="${WIDTH}" height="${STATUS_H}" fill="#000088"/>`,
     `<circle cx="20" cy="${TITLE_H / 2}" r="6" fill="#ff5f56"/>`,
     `<circle cx="40" cy="${TITLE_H / 2}" r="6" fill="#ffbd2e"/>`,
     `<circle cx="60" cy="${TITLE_H / 2}" r="6" fill="#27c93f"/>`,
-    `<text x="80" y="${TITLE_H / 2 + 5}" font-family="${font}" font-size="13" fill="#888888">irssi - #bash</text>`,
+    `<text x="80" y="${TITLE_H / 2 + 5}" font-family="${font}" font-size="14" fill="#888888">irssi - #bash</text>`,
   ];
 
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i];
-    const y = TITLE_H + PAD_Y + (i + 1) * LINE_HEIGHT - 4;
+    const y = TITLE_H + textOffsetY + (i + 1) * lineHeight - fontSize * 0.25;
 
     if (l.type === 'msg' && l.nick) {
       p.push(
-        `<text x="${PAD_X}" y="${y}" font-family="${font}" font-size="${FONT_SIZE}" fill="#d4d4d4">` +
+        `<text x="${PAD_X}" y="${y}" font-family="${font}" font-size="${fontSize}" fill="#d4d4d4">` +
         `<tspan fill="${nickColor(l.nick)}">${esc(`<${l.nick}>`)}</tspan> ${esc(l.text)}</text>`,
       );
     } else if (l.type === 'action' && l.nick) {
       p.push(
-        `<text x="${PAD_X}" y="${y}" font-family="${font}" font-size="${FONT_SIZE}" fill="#cc55cc">` +
+        `<text x="${PAD_X}" y="${y}" font-family="${font}" font-size="${fontSize}" fill="#cc55cc">` +
         `${esc(`* ${l.nick} ${l.text}`)}</text>`,
       );
     } else {
       p.push(
-        `<text x="${PAD_X}" y="${y}" font-family="${font}" font-size="${FONT_SIZE}" fill="#d4d4d4">` +
+        `<text x="${PAD_X}" y="${y}" font-family="${font}" font-size="${fontSize}" fill="#d4d4d4">` +
         `${esc(l.text)}</text>`,
       );
     }
@@ -158,16 +189,15 @@ function buildSvg(lines: Line[], quoteId: string, score: string): string {
     ? `[#bash] bash.org #${esc(quoteId)}${score ? ` (+${esc(score)})` : ''}`
     : '[#bash]';
   p.push(
-    `<text x="16" y="${statusY + STATUS_H / 2 + 4}" font-family="${font}" font-size="12" fill="#ffffff">${status}</text>`,
+    `<text x="${PAD_X}" y="${statusY + STATUS_H / 2 + 5}" font-family="${font}" font-size="13" fill="#ffffff">${status}</text>`,
   );
 
   p.push('</g>');
-  p.push(`<rect width="${WIDTH}" height="${totalH}" rx="10" fill="none" stroke="#3d3d3d" stroke-width="1"/>`);
+  p.push(`<rect width="${WIDTH}" height="${HEIGHT}" rx="10" fill="none" stroke="#3d3d3d" stroke-width="1"/>`);
   p.push('</svg>');
 
   return p.join('');
 }
-
 
 export function parseQuoteText(fullText: string): {
   rawLines: string[];
@@ -193,8 +223,8 @@ export function parseQuoteText(fullText: string): {
 export async function renderQuoteImage(fullText: string): Promise<Uint8Array> {
   const { rawLines, quoteId, score } = parseQuoteText(fullText);
   const joined = joinContinuationLines(rawLines);
-  const wrapped = wrapLines(joined);
-  const svg = buildSvg(wrapped, quoteId, score);
+  const { fontSize, lineHeight, lines } = findOptimalLayout(joined);
+  const svg = buildSvg(lines, fontSize, lineHeight, quoteId, score);
 
   const resvg = await Resvg.async(svg, {
     font: {
