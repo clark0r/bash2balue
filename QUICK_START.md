@@ -31,6 +31,6 @@ npm run deploy
 ```
 
 ## Done! 
-Your worker will now post a random quote to Bluesky every hour.
+Your worker will now post a random quote to Bluesky every 30 minutes.
 
 Check your Bluesky feed or the Cloudflare dashboard to verify it's working.

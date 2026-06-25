@@ -6,9 +6,9 @@
 
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { resolve } from 'path';
-import { execSync } from 'child_process';
+import { execFileSync } from 'child_process';
 
-const tsvPath = resolve('./bash_irc_quotes/compiled.tsv');
+const tsvPath = resolve('./bash_irc_quotes/3.tsv');
 const tsvData = readFileSync(tsvPath, 'utf-8');
 const rows = tsvData.trim().split('\n').slice(1);
 const quoteCount = rows.length;
@@ -24,8 +24,14 @@ const valuePath = resolve(tempDir, 'quote-value.txt');
 const idsPath = resolve(tempDir, 'quote-ids.txt');
 
 const binding = 'QUOTES';
-const commandBase = `npx wrangler kv key put --binding ${binding} --remote`;
 const ids = [];
+const wranglerBin = resolve(process.platform === 'win32'
+  ? './node_modules/.bin/wrangler.cmd'
+  : './node_modules/.bin/wrangler');
+
+function runWranglerCommand(args) {
+  execFileSync(wranglerBin, args, { stdio: 'inherit' });
+}
 
 for (let index = 0; index < rows.length; index++) {
   const line = rows[index];
@@ -42,12 +48,12 @@ for (let index = 0; index < rows.length; index++) {
 
   writeFileSync(valuePath, formattedValue, 'utf8');
 
-  const command = `${commandBase} ${id} --path "${valuePath}"`;
+  const commandArgs = ['kv', 'key', 'put', id, '--binding', binding, '--path', valuePath, '--remote'];
   try {
-    execSync(command, { stdio: 'inherit', shell: true });
+    runWranglerCommand(commandArgs);
   } catch (error) {
     console.error(`Failed to upload quote ${id} at row ${index + 1}`);
-    console.error(error instanceof Error ? error.message : error);
+    console.error(error.message || error);
     process.exit(1);
   }
 
@@ -60,11 +66,12 @@ for (let index = 0; index < rows.length; index++) {
 
 console.log('Writing quote IDs index to quote_ids...');
 writeFileSync(idsPath, ids.join('\n'), 'utf8');
+const quoteIdsArgs = ['kv', 'key', 'put', 'quote_ids', '--binding', binding, '--path', idsPath, '--remote'];
 try {
-  execSync(`${commandBase} quote_ids --path "${idsPath}"`, { stdio: 'inherit', shell: true });
+  runWranglerCommand(quoteIdsArgs);
 } catch (error) {
   console.error('Failed to write quote_ids key');
-  console.error(error instanceof Error ? error.message : error);
+  console.error(error.message || error);
   process.exit(1);
 }
 
