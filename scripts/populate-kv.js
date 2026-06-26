@@ -30,7 +30,8 @@ const wranglerBin = resolve(process.platform === 'win32'
   : './node_modules/.bin/wrangler');
 
 function runWranglerCommand(args) {
-  execFileSync(wranglerBin, args, { stdio: 'inherit' });
+  const quoted = args.map(a => a.includes(' ') ? `"${a}"` : a);
+  execFileSync(`"${wranglerBin}"`, quoted, { stdio: 'inherit', shell: true });
 }
 
 for (let index = 0; index < rows.length; index++) {
